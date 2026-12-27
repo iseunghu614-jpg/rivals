@@ -38,6 +38,8 @@ local GAME_LIST = {
         name = "Rivals",
         desc = "ESP · Aim · Silent",
         path = "games/rivals.lua",
+        -- 공식 게임 아이콘 (항상 표시됨)
+        thumb = "rbxthumb://type=GameIcon&id=6035872082&w=150&h=150",
         icon = "assets/rivals.png",
         color = Color3.fromRGB(80, 120, 200),
     },
@@ -46,6 +48,7 @@ local GAME_LIST = {
         name = "Untitled Boxing",
         desc = "Auto Dodge",
         path = "games/untitled_boxing.lua",
+        thumb = nil,
         icon = "assets/boxing.png",
         color = Color3.fromRGB(200, 90, 80),
     },
@@ -54,6 +57,7 @@ local GAME_LIST = {
         name = "TSB",
         desc = "The Strongest Battlegrounds",
         path = "games/tsb.lua",
+        thumb = "rbxthumb://type=GameIcon&id=10449761463&w=150&h=150",
         icon = "assets/tsb.png",
         color = Color3.fromRGB(180, 140, 60),
     },
@@ -62,6 +66,7 @@ local GAME_LIST = {
         name = "Universal",
         desc = "All games · Move · ESP · Aim",
         path = "games/universal.lua",
+        thumb = "rbxasset://textures/ui/common/roblox_logo@3x.png",
         icon = "assets/universal.png",
         color = Color3.fromRGB(30, 100, 220),
     },
@@ -86,6 +91,44 @@ local function httpGet(url)
         end
     end
     return nil
+end
+
+
+local function loadHubImage(rel)
+    local url = CFG.BaseUrl .. rel
+    log("icon get", url)
+    local body = httpGet(url)
+    if not body or #body < 100 then
+        log("icon download fail", rel)
+        return nil
+    end
+    local fname = "egen_" .. tostring(rel):gsub("[^%w%.]", "_")
+    pcall(function()
+        if makefolder and not (isfolder and isfolder("egen_assets")) then
+            makefolder("egen_assets")
+        end
+    end)
+    local path1 = fname
+    local path2 = "egen_assets/" .. fname
+    pcall(function()
+        if writefile then
+            writefile(path1, body)
+            writefile(path2, body)
+        end
+    end)
+    local assetFn = (typeof(getcustomasset) == "function" and getcustomasset)
+        or (typeof(getsynasset) == "function" and getsynasset)
+    if assetFn then
+        for _, path in ipairs({ path2, path1, fname }) do
+            local ok, asset = pcall(assetFn, path)
+            if ok and type(asset) == "string" and #asset > 0 then
+                log("icon asset ok", path)
+                return asset
+            end
+        end
+    end
+    log("icon fallback url")
+    return url
 end
 
 local function parentGui(gui)
@@ -565,22 +608,33 @@ local function showGameSelect()
         icon.Parent = iconBg
         corner(icon, 8)
 
+        local letter = Instance.new("TextLabel")
+        letter.Size = UDim2.fromScale(1, 1)
+        letter.BackgroundTransparency = 1
+        letter.Text = string.sub(info.name, 1, 1)
+        letter.Font = Enum.Font.GothamBold
+        letter.TextSize = 28
+        letter.TextColor3 = Color3.fromRGB(255, 255, 255)
+        letter.ZIndex = 1
+        letter.Parent = iconBg
+        icon.ZIndex = 2
+
+        -- 1) rbxthumb / rbxasset 먼저 (실행기 상관없이 표시)
+        if info.thumb then
+            icon.Image = info.thumb
+            letter.Visible = false
+        end
+
+        -- 2) 커스텀 PNG (getcustomasset 되는 실행기만)
         if info.icon then
             task.spawn(function()
                 local img = loadHubImage(info.icon)
-                if img and icon.Parent then
+                if img and icon.Parent and not tostring(img):find("^https?://raw%.githubusercontent") then
                     icon.Image = img
+                    letter.Visible = false
+                    log("custom icon", info.id)
                 end
             end)
-        else
-            local letter = Instance.new("TextLabel")
-            letter.Size = UDim2.fromScale(1, 1)
-            letter.BackgroundTransparency = 1
-            letter.Text = string.sub(info.name, 1, 1)
-            letter.Font = Enum.Font.GothamBold
-            letter.TextSize = 28
-            letter.TextColor3 = Color3.fromRGB(255, 255, 255)
-            letter.Parent = iconBg
         end
 
         local name = Instance.new("TextLabel")
