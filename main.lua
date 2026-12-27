@@ -29,7 +29,7 @@ local CFG = {
         { keywords = { "strongest battlegrounds", "the strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
     },
     UniversalPath = "games/universal.lua",
-    ForceRivals = true,
+    ForceRivals = false, -- true면 모든 게임에서 라이벌만 로드됨
     -- 항상 키 입력 (자동 로그인 없음)
     AlwaysAskKey = true,
     Accent = Color3.fromRGB(200, 170, 140),
