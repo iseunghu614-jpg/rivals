@@ -38,7 +38,7 @@ local GAME_LIST = {
         name = "Rivals",
         desc = "ESP · Aim · Silent",
         path = "games/rivals.lua",
-        placeId = 17625359962, -- 필요시 수정
+        icon = "assets/rivals.png",
         color = Color3.fromRGB(80, 120, 200),
     },
     {
@@ -46,7 +46,7 @@ local GAME_LIST = {
         name = "Untitled Boxing",
         desc = "Auto Dodge",
         path = "games/untitled_boxing.lua",
-        placeId = 0,
+        icon = "assets/boxing.png",
         color = Color3.fromRGB(200, 90, 80),
     },
     {
@@ -54,7 +54,7 @@ local GAME_LIST = {
         name = "TSB",
         desc = "The Strongest Battlegrounds",
         path = "games/tsb.lua",
-        placeId = 10449761463,
+        icon = "assets/tsb.png",
         color = Color3.fromRGB(180, 140, 60),
     },
     {
@@ -62,8 +62,8 @@ local GAME_LIST = {
         name = "Universal",
         desc = "All games · Move · ESP · Aim",
         path = "games/universal.lua",
-        placeId = 0,
-        color = Color3.fromRGB(120, 100, 160),
+        icon = "assets/universal.png",
+        color = Color3.fromRGB(30, 100, 220),
     },
 }
 
@@ -565,17 +565,11 @@ local function showGameSelect()
         icon.Parent = iconBg
         corner(icon, 8)
 
-        -- 썸네일 비동기
-        if info.placeId and info.placeId ~= 0 then
+        if info.icon then
             task.spawn(function()
-                local url = resolveThumbImage(info.placeId)
-                if url and icon.Parent then
-                    icon.Image = url
-                else
-                    -- rbxthumb fallback
-                    pcall(function()
-                        icon.Image = string.format("rbxthumb://type=GameIcon&id=%d&w=150&h=150", info.placeId)
-                    end)
+                local img = loadHubImage(info.icon)
+                if img and icon.Parent then
+                    icon.Image = img
                 end
             end)
         else
