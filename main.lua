@@ -34,6 +34,8 @@ local CFG = {
         { keywords = { "strongest battlegrounds", "the strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
     },
     UniversalPath = "games/universal.lua",
+    -- true 면 무조건 라이벌 스크립트 (감지 무시) — 테스트용
+    ForceRivals = true,
     RememberFile = "egen_hub_key.txt",
     Accent = Color3.fromRGB(240, 184, 200),
     Accent2 = Color3.fromRGB(232, 201, 160),
@@ -52,11 +54,32 @@ local function safe(fn, ...)
 end
 
 local function httpGet(url)
-    local ok, body = pcall(function()
+    local tries = {}
+    -- 1) game:HttpGet
+    table.insert(tries, function()
         return game:HttpGet(url, true)
     end)
-    if ok and type(body) == "string" and #body > 10 and not body:find("^404") then
-        return body
+    -- 2) request / syn.request / http.request (대용량에 더 잘 되는 경우 많음)
+    table.insert(tries, function()
+        local req = (syn and syn.request) or (http and http.request) or request
+        if type(req) ~= "function" then return nil end
+        local res = req({ Url = url, Method = "GET", Headers = { ["User-Agent"] = "egen-hub" } })
+        if type(res) == "table" then
+            return res.Body or res.body
+        end
+        return nil
+    end)
+    -- 3) fluxus / httpget
+    table.insert(tries, function()
+        if httpget then return httpget(url) end
+        return nil
+    end)
+
+    for i, fn in ipairs(tries) do
+        local ok, body = pcall(fn)
+        if ok and type(body) == "string" and #body > 50 and not body:find("^404") and not body:find("Not Found") then
+            return body
+        end
     end
     return nil
 end
@@ -410,6 +433,9 @@ local function getGameNameLower()
 end
 
 local function resolveScriptPath()
+    if CFG.ForceRivals then
+        return "games/rivals.lua", "ForceRivals=true"
+    end
     local placeId = game.PlaceId
     local gameId = game.GameId
 
@@ -439,17 +465,28 @@ end
 
 local function loadGameScript()
     local rel, reason = resolveScriptPath()
+    -- 라이벌인데 이름만 애매하면 강제 rivals (PlaceId는 콘솔에 찍어둠)
+    log("PlaceId=", game.PlaceId, "GameId=", game.GameId)
+    print("[egen hub] PlaceId =", game.PlaceId)
+
     local url = CFG.BaseUrl .. rel
     setStatus("감지: " .. reason, CFG.Dim)
-    task.wait(0.35)
+    task.wait(0.25)
     setStatus("다운로드 중 · " .. rel, CFG.Accent2)
     log("GET", url)
 
     local body = httpGet(url)
     if not body then
-        setStatus("다운로드 실패 · " .. rel, CFG.Risk)
+        setStatus("다운로드 실패 · " .. rel .. " (용량/실행기 제한 가능)", CFG.Risk)
+        warn("[egen hub] download failed:", url)
+        -- rivals 실패 시 유니버설로 조용히 넘기지 않음 — 원인 보이게
+        if rel == "games/rivals.lua" then
+            setStatus("rivals.lua 다운로드 실패 · 실행기 콘솔 확인", CFG.Risk)
+            hideStatusLater(12)
+            return false
+        end
         if rel ~= CFG.UniversalPath then
-            task.wait(0.4)
+            task.wait(0.5)
             setStatus("유니버설로 재시도...", CFG.Dim)
             url = CFG.BaseUrl .. CFG.UniversalPath
             body = httpGet(url)
@@ -463,7 +500,14 @@ local function loadGameScript()
         return false
     end
 
-    setStatus(string.format("컴파일 중 · %d bytes", #body), CFG.Accent2)
+    setStatus(string.format("받음 %d bytes · 컴파일 중", #body), CFG.Accent2)
+    -- rivals는 최소 크기 체크 (잘못 universal이 온 경우)
+    if rel == "games/rivals.lua" and #body < 50000 then
+        setStatus("rivals.lua 가 너무 작음 · 깃허브 파일 확인", CFG.Risk)
+        hideStatusLater(10)
+        return false
+    end
+
     local fn, err = loadstring(body)
     if not fn then
         setStatus("컴파일 실패: " .. tostring(err):sub(1, 60), CFG.Risk)
@@ -477,12 +521,12 @@ local function loadGameScript()
     if not ok then
         setStatus("실행 오류: " .. tostring(runErr):sub(1, 70), CFG.Risk)
         warn("[egen hub] runtime", runErr)
-        hideStatusLater(12)
+        hideStatusLater(15)
         return false
     end
 
-    setStatus("로드 완료 · " .. rel, CFG.Ok)
-    hideStatusLater(3)
+    setStatus("로드 완료 · " .. rel .. " (" .. tostring(#body) .. "b)", CFG.Ok)
+    hideStatusLater(4)
     return true
 end
 
