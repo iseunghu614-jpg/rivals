@@ -42,15 +42,16 @@ local CFG = {
     BaseUrl = "https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/",
     -- PlaceId → 상대 경로
     Games = {
-        -- Rivals 예시 (실제 PlaceId로 교체)
-        -- [1234567890] = "games/rivals.lua",
-        -- The Strongest Battlegrounds 예시
-        -- [10449761463] = "games/tsb.lua",
+        -- Rivals (PlaceId는 로비/모드마다 다를 수 있음 → 이름 매칭도 사용)
+        -- 아래 PlaceId는 직접 확인 후 추가 권장: print(game.PlaceId)
+        -- [0000000000] = "games/rivals.lua",
+        -- TSB
+        [10449761463] = "games/tsb.lua",
     },
     -- 게임 이름 키워드 매칭 (PlaceId 없을 때)
     GameNameMatch = {
         { keywords = { "rivals" }, path = "games/rivals.lua" },
-        { keywords = { "strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
+        { keywords = { "strongest battlegrounds", "strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
     },
     UniversalPath = "games/universal.lua",
     -- 키 기억 (executor filesystem)
