@@ -136,7 +136,7 @@ if Rayfield then
         LoadingTitle = "egen hub",
         LoadingSubtitle = "Untitled Boxing",
         Theme = "Default",
-        ToggleUIKeybind = "RightControl",
+        ToggleUIKeybind = "Equals",
         DisableRayfieldPrompts = true,
         ConfigurationSaving = { Enabled = false },
     })
@@ -152,7 +152,7 @@ if Rayfield then
     })
     Tab:CreateParagraph({
         Title = "Info",
-        Content = "OFF = 완전 정지 / ON = Perfect 시 자동 대시. Right Ctrl = UI",
+        Content = "OFF = 완전 정지 / ON = Perfect 시 자동 대시. + key = UI",
     })
     pcall(function()
         Rayfield:Notify({ Title = "egen hub", Content = "Auto Dodge default OFF", Duration = 3 })
