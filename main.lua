@@ -1,9 +1,6 @@
 --!nonstrict
 --[[
-    egen hub v1.3
-    - 항상 키 인증 (저장 안 함)
-    - 키: egen goat
-    - Clean ImGui 스타일 키 UI (얇은 윤곽)
+    egen hub v1.4 — key → game select → load
     loadstring(game:HttpGet("https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/main.lua"))()
 ]]
 
@@ -11,27 +8,17 @@ math.randomseed(tick() % 1e9)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
 local LocalPlayer = Players.LocalPlayer
 
 local CFG = {
     HubName = "egen hub",
-    Version = "1.3.0",
+    Version = "1.4.0",
     Keys = { "egen goat" },
     KeysUrl = "https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/keys.txt",
     KeyLink = "https://discord.gg/your-server",
     BaseUrl = "https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/",
-    Games = {
-        [10449761463] = "games/tsb.lua",
-    },
-    GameNameMatch = {
-        { keywords = { "rivals" }, path = "games/rivals.lua" },
-        { keywords = { "untitled boxing", "boxing game", "boxing" }, path = "games/untitled_boxing.lua" },
-        { keywords = { "strongest battlegrounds", "the strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
-    },
-    UniversalPath = "games/universal.lua",
-    ForceRivals = false, -- true면 모든 게임에서 라이벌만 로드됨
-    -- 항상 키 입력 (자동 로그인 없음)
     AlwaysAskKey = true,
     Accent = Color3.fromRGB(200, 170, 140),
     Accent2 = Color3.fromRGB(160, 150, 145),
@@ -41,6 +28,43 @@ local CFG = {
     Dim = Color3.fromRGB(140, 140, 150),
     Risk = Color3.fromRGB(220, 90, 100),
     Ok = Color3.fromRGB(110, 200, 140),
+}
+
+-- 게임 목록 (선택 창)
+-- placeId: 썸네일용 (대략값, 틀려도 선택 가능)
+local GAME_LIST = {
+    {
+        id = "rivals",
+        name = "Rivals",
+        desc = "ESP · Aim · Silent",
+        path = "games/rivals.lua",
+        placeId = 17625359962, -- 필요시 수정
+        color = Color3.fromRGB(80, 120, 200),
+    },
+    {
+        id = "boxing",
+        name = "Untitled Boxing",
+        desc = "Auto Dodge",
+        path = "games/untitled_boxing.lua",
+        placeId = 0,
+        color = Color3.fromRGB(200, 90, 80),
+    },
+    {
+        id = "tsb",
+        name = "TSB",
+        desc = "The Strongest Battlegrounds",
+        path = "games/tsb.lua",
+        placeId = 10449761463,
+        color = Color3.fromRGB(180, 140, 60),
+    },
+    {
+        id = "universal",
+        name = "Universal",
+        desc = "All games · Move · ESP · Aim",
+        path = "games/universal.lua",
+        placeId = 0,
+        color = Color3.fromRGB(120, 100, 160),
+    },
 }
 
 local function log(...) print("[egen hub]", ...) end
@@ -77,17 +101,14 @@ local function corner(p, r)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, r or 6)
     c.Parent = p
-    return c
 end
 
--- 얇은 윤곽선 (0.6~1)
 local function stroke(p, col, th, tr)
     local s = Instance.new("UIStroke")
     s.Color = col or CFG.Accent2
     s.Thickness = th or 0.8
     s.Transparency = tr or 0.45
     s.Parent = p
-    return s
 end
 
 local function tween(obj, t, props)
@@ -97,7 +118,7 @@ local function tween(obj, t, props)
 end
 
 local function destroyOld()
-    for _, name in ipairs({ "EgenHubSplash", "EgenHubAuth", "EgenHubStatus" }) do
+    for _, name in ipairs({ "EgenHubSplash", "EgenHubAuth", "EgenHubStatus", "EgenHubSelect" }) do
         pcall(function()
             local g = CoreGui:FindFirstChild(name)
             if g then g:Destroy() end
@@ -155,7 +176,28 @@ local function hideStatusLater(sec)
     end)
 end
 
--- Clean ImGui 느낌 스플래시 (얇고 미니멀)
+-- 썸네일: place icon URL (ImageLabel용)
+local function thumbUrl(placeId)
+    if not placeId or placeId == 0 then return nil end
+    return string.format(
+        "https://thumbnails.roblox.com/v1/places/gameicons?placeIds=%d&returnPolicy=PlaceHolder&size=512x512&format=Png&isCircular=false",
+        placeId
+    )
+end
+
+local function resolveThumbImage(placeId)
+    local api = thumbUrl(placeId)
+    if not api then return nil end
+    local body = httpGet(api)
+    if not body then return nil end
+    local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+    if ok and data and data.data and data.data[1] and data.data[1].imageUrl then
+        return data.data[1].imageUrl
+    end
+    return nil
+end
+
+-- ========== Splash ==========
 local function playSplash(onDone)
     destroyOld()
     local gui = Instance.new("ScreenGui")
@@ -163,14 +205,12 @@ local function playSplash(onDone)
     gui.IgnoreGuiInset = true
     gui.DisplayOrder = 9999
     parentGui(gui)
-
     local bg = Instance.new("Frame")
     bg.Size = UDim2.fromScale(1, 1)
     bg.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
     bg.BackgroundTransparency = 1
     bg.BorderSizePixel = 0
     bg.Parent = gui
-
     local card = Instance.new("Frame")
     card.AnchorPoint = Vector2.new(0.5, 0.5)
     card.Position = UDim2.fromScale(0.5, 0.5)
@@ -181,7 +221,6 @@ local function playSplash(onDone)
     card.Parent = bg
     corner(card, 8)
     stroke(card, CFG.Accent2, 0.7, 1)
-
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, 0, 0, 36)
     title.Position = UDim2.fromOffset(0, 28)
@@ -192,7 +231,6 @@ local function playSplash(onDone)
     title.TextColor3 = CFG.Text
     title.TextTransparency = 1
     title.Parent = card
-
     local sub = Instance.new("TextLabel")
     sub.Size = UDim2.new(1, 0, 0, 18)
     sub.Position = UDim2.fromOffset(0, 64)
@@ -203,7 +241,6 @@ local function playSplash(onDone)
     sub.TextColor3 = CFG.Dim
     sub.TextTransparency = 1
     sub.Parent = card
-
     local barBg = Instance.new("Frame")
     barBg.AnchorPoint = Vector2.new(0.5, 0)
     barBg.Position = UDim2.new(0.5, 0, 0, 92)
@@ -219,7 +256,6 @@ local function playSplash(onDone)
     bar.BorderSizePixel = 0
     bar.Parent = barBg
     corner(bar, 1)
-
     tween(bg, 0.35, { BackgroundTransparency = 0.15 })
     tween(card, 0.4, { BackgroundTransparency = 0.05 })
     task.wait(0.1)
@@ -242,6 +278,7 @@ local function playSplash(onDone)
     if onDone then onDone() end
 end
 
+-- ========== Key ==========
 local function loadRemoteKeys()
     local set = {}
     for _, k in ipairs(CFG.Keys) do
@@ -274,7 +311,6 @@ local function copyText(text)
     end)
 end
 
--- 항상 키 창 (저장/자동로그인 없음)
 local function showAuth(onSuccess)
     local keySet = loadRemoteKeys()
     local gui = Instance.new("ScreenGui")
@@ -282,14 +318,12 @@ local function showAuth(onSuccess)
     gui.IgnoreGuiInset = true
     gui.DisplayOrder = 9998
     parentGui(gui)
-
     local dim = Instance.new("Frame")
     dim.Size = UDim2.fromScale(1, 1)
     dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
     dim.BackgroundTransparency = 0.45
     dim.BorderSizePixel = 0
     dim.Parent = gui
-
     local card = Instance.new("Frame")
     card.AnchorPoint = Vector2.new(0.5, 0.5)
     card.Position = UDim2.fromScale(0.5, 0.5)
@@ -299,7 +333,6 @@ local function showAuth(onSuccess)
     card.Parent = gui
     corner(card, 8)
     stroke(card, Color3.fromRGB(55, 55, 62), 0.9, 0.25)
-
     local brand = Instance.new("TextLabel")
     brand.Position = UDim2.fromOffset(22, 18)
     brand.Size = UDim2.fromOffset(316, 24)
@@ -310,7 +343,6 @@ local function showAuth(onSuccess)
     brand.TextXAlignment = Enum.TextXAlignment.Left
     brand.TextColor3 = CFG.Text
     brand.Parent = card
-
     local desc = Instance.new("TextLabel")
     desc.Position = UDim2.fromOffset(22, 44)
     desc.Size = UDim2.fromOffset(316, 18)
@@ -321,7 +353,6 @@ local function showAuth(onSuccess)
     desc.TextXAlignment = Enum.TextXAlignment.Left
     desc.TextColor3 = CFG.Dim
     desc.Parent = card
-
     local box = Instance.new("TextBox")
     box.Position = UDim2.fromOffset(22, 80)
     box.Size = UDim2.fromOffset(316, 38)
@@ -337,7 +368,6 @@ local function showAuth(onSuccess)
     box.Parent = card
     corner(box, 6)
     stroke(box, Color3.fromRGB(50, 50, 56), 0.8, 0.3)
-
     local status = Instance.new("TextLabel")
     status.Position = UDim2.fromOffset(22, 126)
     status.Size = UDim2.fromOffset(316, 16)
@@ -348,7 +378,6 @@ local function showAuth(onSuccess)
     status.TextXAlignment = Enum.TextXAlignment.Left
     status.TextColor3 = CFG.Risk
     status.Parent = card
-
     local btn = Instance.new("TextButton")
     btn.Position = UDim2.fromOffset(22, 152)
     btn.Size = UDim2.fromOffset(316, 38)
@@ -362,7 +391,6 @@ local function showAuth(onSuccess)
     btn.Parent = card
     corner(btn, 6)
     stroke(btn, CFG.Accent, 0.9, 0.35)
-
     local getKey = Instance.new("TextButton")
     getKey.Position = UDim2.fromOffset(22, 200)
     getKey.Size = UDim2.fromOffset(316, 30)
@@ -375,13 +403,11 @@ local function showAuth(onSuccess)
     getKey.Parent = card
     corner(getKey, 5)
     stroke(getKey, Color3.fromRGB(48, 48, 54), 0.7, 0.4)
-
     getKey.MouseButton1Click:Connect(function()
         local ok = copyText(CFG.KeyLink)
         status.TextColor3 = CFG.Ok
         status.Text = ok and "link copied" or CFG.KeyLink
     end)
-
     local busy = false
     local function tryAuth()
         if busy then return end
@@ -395,7 +421,7 @@ local function showAuth(onSuccess)
             status.Text = "ok"
             task.wait(0.25)
             pcall(function() gui:Destroy() end)
-            onSuccess(box.Text)
+            onSuccess()
         else
             status.TextColor3 = CFG.Risk
             status.Text = "invalid key"
@@ -406,75 +432,225 @@ local function showAuth(onSuccess)
     box.FocusLost:Connect(function(e) if e then tryAuth() end end)
 end
 
-local function resolveScriptPath()
-    if CFG.ForceRivals then
-        return "games/rivals.lua", "ForceRivals"
-    end
-    local placeId = game.PlaceId
-    if CFG.Games[placeId] then
-        return CFG.Games[placeId], "place " .. placeId
-    end
-    local name = ""
-    pcall(function()
-        name = string.lower(game:GetService("MarketplaceService"):GetProductInfo(placeId).Name or "")
-    end)
-    for _, rule in ipairs(CFG.GameNameMatch) do
-        for _, kw in ipairs(rule.keywords) do
-            if name:find(kw, 1, true) then
-                return rule.path, kw
-            end
-        end
-    end
-    return CFG.UniversalPath, "universal"
-end
-
-local function loadGameScript()
-    local rel, reason = resolveScriptPath()
+-- ========== Load script ==========
+local function loadPath(rel)
     local url = CFG.BaseUrl .. rel
-    setStatus("detect · " .. reason, CFG.Dim)
-    task.wait(0.15)
     setStatus("download · " .. rel, CFG.Accent2)
     local body = httpGet(url)
     if not body then
         setStatus("download fail · " .. rel, CFG.Risk)
-        if rel ~= CFG.UniversalPath then
-            body = httpGet(CFG.BaseUrl .. CFG.UniversalPath)
-            rel = CFG.UniversalPath
-        end
-    end
-    if not body then
-        setStatus("no script", CFG.Risk)
         hideStatusLater(8)
-        return
+        return false
     end
-    setStatus(string.format("%d b · compile", #body), CFG.Accent2)
+    setStatus(string.format("%d b · run", #body), CFG.Ok)
     local fn, err = loadstring(body)
     if not fn then
         setStatus("compile: " .. tostring(err):sub(1, 50), CFG.Risk)
         hideStatusLater(10)
-        return
+        return false
     end
-    setStatus("run · " .. rel, CFG.Ok)
     local ok, runErr = pcall(fn)
     if not ok then
         setStatus("runtime: " .. tostring(runErr):sub(1, 60), CFG.Risk)
         hideStatusLater(12)
-        return
+        return false
     end
     setStatus("loaded · " .. rel, CFG.Ok)
     hideStatusLater(3)
+    return true
 end
 
+-- ========== Game select ==========
+local function showGameSelect()
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "EgenHubSelect"
+    gui.IgnoreGuiInset = true
+    gui.DisplayOrder = 9997
+    parentGui(gui)
+
+    local dim = Instance.new("Frame")
+    dim.Size = UDim2.fromScale(1, 1)
+    dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    dim.BackgroundTransparency = 0.4
+    dim.BorderSizePixel = 0
+    dim.Parent = gui
+
+    local panel = Instance.new("Frame")
+    panel.AnchorPoint = Vector2.new(0.5, 0.5)
+    panel.Position = UDim2.fromScale(0.5, 0.5)
+    panel.Size = UDim2.fromOffset(520, 420)
+    panel.BackgroundColor3 = CFG.Panel
+    panel.BorderSizePixel = 0
+    panel.Parent = gui
+    corner(panel, 10)
+    stroke(panel, Color3.fromRGB(55, 55, 62), 0.9, 0.3)
+
+    local title = Instance.new("TextLabel")
+    title.Position = UDim2.fromOffset(20, 14)
+    title.Size = UDim2.fromOffset(300, 24)
+    title.BackgroundTransparency = 1
+    title.Text = "Select Game"
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 18
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.TextColor3 = CFG.Text
+    title.Parent = panel
+
+    local sub = Instance.new("TextLabel")
+    sub.Position = UDim2.fromOffset(20, 38)
+    sub.Size = UDim2.fromOffset(400, 16)
+    sub.BackgroundTransparency = 1
+    sub.Text = "egen hub · pick a script"
+    sub.Font = Enum.Font.Gotham
+    sub.TextSize = 11
+    sub.TextXAlignment = Enum.TextXAlignment.Left
+    sub.TextColor3 = CFG.Dim
+    sub.Parent = panel
+
+    local close = Instance.new("TextButton")
+    close.Position = UDim2.new(1, -40, 0, 12)
+    close.Size = UDim2.fromOffset(28, 28)
+    close.BackgroundColor3 = CFG.Panel2
+    close.Text = "X"
+    close.Font = Enum.Font.GothamBold
+    close.TextSize = 12
+    close.TextColor3 = CFG.Dim
+    close.BorderSizePixel = 0
+    close.Parent = panel
+    corner(close, 6)
+    close.MouseButton1Click:Connect(function()
+        pcall(function() gui:Destroy() end)
+    end)
+
+    local scroll = Instance.new("ScrollingFrame")
+    scroll.Position = UDim2.fromOffset(16, 64)
+    scroll.Size = UDim2.new(1, -32, 1, -80)
+    scroll.BackgroundTransparency = 1
+    scroll.BorderSizePixel = 0
+    scroll.ScrollBarThickness = 4
+    scroll.ScrollBarImageColor3 = CFG.Accent2
+    scroll.CanvasSize = UDim2.fromOffset(0, 0)
+    scroll.Parent = panel
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 10)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = scroll
+    layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        scroll.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y + 8)
+    end)
+
+    local function addCard(info, order)
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, -6, 0, 88)
+        row.BackgroundColor3 = CFG.Panel2
+        row.BorderSizePixel = 0
+        row.LayoutOrder = order
+        row.Parent = scroll
+        corner(row, 8)
+        stroke(row, Color3.fromRGB(48, 48, 54), 0.7, 0.35)
+
+        local iconBg = Instance.new("Frame")
+        iconBg.Position = UDim2.fromOffset(10, 10)
+        iconBg.Size = UDim2.fromOffset(68, 68)
+        iconBg.BackgroundColor3 = info.color or Color3.fromRGB(40, 40, 48)
+        iconBg.BorderSizePixel = 0
+        iconBg.Parent = row
+        corner(iconBg, 8)
+
+        local icon = Instance.new("ImageLabel")
+        icon.Size = UDim2.fromScale(1, 1)
+        icon.BackgroundTransparency = 1
+        icon.ScaleType = Enum.ScaleType.Crop
+        icon.Parent = iconBg
+        corner(icon, 8)
+
+        -- 썸네일 비동기
+        if info.placeId and info.placeId ~= 0 then
+            task.spawn(function()
+                local url = resolveThumbImage(info.placeId)
+                if url and icon.Parent then
+                    icon.Image = url
+                else
+                    -- rbxthumb fallback
+                    pcall(function()
+                        icon.Image = string.format("rbxthumb://type=GameIcon&id=%d&w=150&h=150", info.placeId)
+                    end)
+                end
+            end)
+        else
+            local letter = Instance.new("TextLabel")
+            letter.Size = UDim2.fromScale(1, 1)
+            letter.BackgroundTransparency = 1
+            letter.Text = string.sub(info.name, 1, 1)
+            letter.Font = Enum.Font.GothamBold
+            letter.TextSize = 28
+            letter.TextColor3 = Color3.fromRGB(255, 255, 255)
+            letter.Parent = iconBg
+        end
+
+        local name = Instance.new("TextLabel")
+        name.Position = UDim2.fromOffset(92, 16)
+        name.Size = UDim2.fromOffset(240, 22)
+        name.BackgroundTransparency = 1
+        name.Text = info.name
+        name.Font = Enum.Font.GothamBold
+        name.TextSize = 15
+        name.TextXAlignment = Enum.TextXAlignment.Left
+        name.TextColor3 = CFG.Text
+        name.Parent = row
+
+        local desc = Instance.new("TextLabel")
+        desc.Position = UDim2.fromOffset(92, 40)
+        desc.Size = UDim2.fromOffset(240, 18)
+        desc.BackgroundTransparency = 1
+        desc.Text = info.desc or ""
+        desc.Font = Enum.Font.Gotham
+        desc.TextSize = 12
+        desc.TextXAlignment = Enum.TextXAlignment.Left
+        desc.TextColor3 = CFG.Dim
+        desc.Parent = row
+
+        local loadBtn = Instance.new("TextButton")
+        loadBtn.AnchorPoint = Vector2.new(1, 0.5)
+        loadBtn.Position = UDim2.new(1, -14, 0.5, 0)
+        loadBtn.Size = UDim2.fromOffset(88, 34)
+        loadBtn.BackgroundColor3 = Color3.fromRGB(45, 42, 40)
+        loadBtn.BorderSizePixel = 0
+        loadBtn.Text = "Load"
+        loadBtn.Font = Enum.Font.GothamBold
+        loadBtn.TextSize = 13
+        loadBtn.TextColor3 = CFG.Text
+        loadBtn.AutoButtonColor = false
+        loadBtn.Parent = row
+        corner(loadBtn, 6)
+        stroke(loadBtn, CFG.Accent, 0.85, 0.4)
+
+        loadBtn.MouseButton1Click:Connect(function()
+            loadBtn.Text = "..."
+            pcall(function() gui:Destroy() end)
+            task.spawn(function()
+                loadPath(info.path)
+            end)
+        end)
+    end
+
+    for i, g in ipairs(GAME_LIST) do
+        addCard(g, i)
+    end
+end
+
+-- ========== Entry ==========
 task.spawn(function()
     local ok, err = pcall(function()
         playSplash(function()
             showAuth(function()
-                task.spawn(loadGameScript)
+                showGameSelect()
             end)
         end)
     end)
     if not ok then
         warn("[egen hub]", err)
-        showAuth(function() loadGameScript() end)
+        showAuth(function() showGameSelect() end)
     end
 end)
