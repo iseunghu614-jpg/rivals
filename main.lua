@@ -1,16 +1,7 @@
 --!nonstrict
 --[[
-    egen hub  ·  loader
-    사용법:
-      loadstring(game:HttpGet("https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/main.lua"))()
-
-    GitHub에 올릴 파일 구조 예시:
-      main.lua          ← 이 파일
-      keys.txt          ← 한 줄에 키 하나 (선택)
-      games/
-        rivals.lua
-        tsb.lua
-        universal.lua
+    egen hub · loader v1.1
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/main.lua"))()
 ]]
 
 math.randomseed(tick() % 1e9)
@@ -18,43 +9,31 @@ math.randomseed(tick() % 1e9)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UIS = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
-local Lighting = game:GetService("Lighting")
 local LocalPlayer = Players.LocalPlayer
 
--- ============================================================
--- 설정 (여기만 고치면 됨)
--- ============================================================
 local CFG = {
     HubName = "egen hub",
-    Version = "1.0.0",
-    -- 키: 로컬 목록 + (선택) 원격 목록
+    Version = "1.1.0",
     Keys = {
         "egen-dev-2026",
         "EGEN-KEY-001",
         "egen-premium",
     },
-    -- 원격 키 목록 (한 줄에 키 하나). 비우면 로컬 Keys만 사용
+    -- keys.txt 없으면 로컬 Keys만 사용
     KeysUrl = "https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/keys.txt",
-    -- 스크립트 베이스 URL
     BaseUrl = "https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/",
-    -- PlaceId → 상대 경로
+    -- PlaceId 직접 등록 (콘솔에 print(game.PlaceId) 로 확인)
     Games = {
-        -- Rivals (PlaceId는 로비/모드마다 다를 수 있음 → 이름 매칭도 사용)
-        -- 아래 PlaceId는 직접 확인 후 추가 권장: print(game.PlaceId)
-        -- [0000000000] = "games/rivals.lua",
-        -- TSB
+        -- 예: [123456789] = "games/rivals.lua",
         [10449761463] = "games/tsb.lua",
     },
-    -- 게임 이름 키워드 매칭 (PlaceId 없을 때)
     GameNameMatch = {
         { keywords = { "rivals" }, path = "games/rivals.lua" },
-        { keywords = { "strongest battlegrounds", "strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
+        { keywords = { "strongest battlegrounds", "the strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
     },
     UniversalPath = "games/universal.lua",
-    -- 키 기억 (executor filesystem)
     RememberFile = "egen_hub_key.txt",
     Accent = Color3.fromRGB(240, 184, 200),
     Accent2 = Color3.fromRGB(232, 201, 160),
@@ -66,9 +45,6 @@ local CFG = {
     Ok = Color3.fromRGB(120, 220, 160),
 }
 
--- ============================================================
--- 유틸
--- ============================================================
 local function safe(fn, ...)
     local ok, a, b, c = pcall(fn, ...)
     if ok then return a, b, c end
@@ -79,37 +55,14 @@ local function httpGet(url)
     local ok, body = pcall(function()
         return game:HttpGet(url, true)
     end)
-    if ok and type(body) == "string" and #body > 0 then
+    if ok and type(body) == "string" and #body > 10 and not body:find("^404") then
         return body
     end
     return nil
 end
 
-local function notify(title, content, kind)
-    kind = kind or "Info"
-    -- 간단 콘솔 + 가능하면 스턱 알림
-    print(string.format("[egen hub] %s · %s", tostring(title), tostring(content)))
-    pcall(function()
-        if syn and syn.toast then
-            syn.toast({ title = title, content = content })
-        end
-    end)
-end
-
-local function destroyOld()
-    for _, name in ipairs({ "EgenHubSplash", "EgenHubAuth", "EgenHubMain" }) do
-        pcall(function()
-            local g = CoreGui:FindFirstChild(name)
-            if g then g:Destroy() end
-        end)
-        pcall(function()
-            local pg = LocalPlayer:FindFirstChild("PlayerGui")
-            if pg then
-                local g = pg:FindFirstChild(name)
-                if g then g:Destroy() end
-            end
-        end)
-    end
+local function log(...)
+    print("[egen hub]", ...)
 end
 
 local function parentGui(gui)
@@ -125,7 +78,6 @@ local function corner(p, r)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, r or 10)
     c.Parent = p
-    return c
 end
 
 local function stroke(p, col, th)
@@ -134,19 +86,75 @@ local function stroke(p, col, th)
     s.Thickness = th or 1
     s.Transparency = 0.25
     s.Parent = p
-    return s
 end
 
-local function tween(obj, t, props, style, dir)
-    local ti = TweenInfo.new(t or 0.35, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out)
-    local tw = TweenService:Create(obj, ti, props)
+local function tween(obj, t, props)
+    local tw = TweenService:Create(obj, TweenInfo.new(t or 0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
     tw:Play()
     return tw
 end
 
--- ============================================================
--- 스플래시 애니메이션
--- ============================================================
+local function destroyOld()
+    for _, name in ipairs({ "EgenHubSplash", "EgenHubAuth", "EgenHubMain", "EgenHubStatus" }) do
+        pcall(function()
+            local g = CoreGui:FindFirstChild(name)
+            if g then g:Destroy() end
+        end)
+        pcall(function()
+            local pg = LocalPlayer:FindFirstChild("PlayerGui")
+            if pg then
+                local g = pg:FindFirstChild(name)
+                if g then g:Destroy() end
+            end
+        end)
+    end
+end
+
+-- 화면에 상태 표시 (에러도 보임)
+local statusGui, statusLabel
+local function ensureStatus()
+    if statusGui and statusGui.Parent and statusLabel then return statusLabel end
+    statusGui = Instance.new("ScreenGui")
+    statusGui.Name = "EgenHubStatus"
+    statusGui.IgnoreGuiInset = true
+    statusGui.DisplayOrder = 10000
+    parentGui(statusGui)
+    statusLabel = Instance.new("TextLabel")
+    statusLabel.AnchorPoint = Vector2.new(0.5, 1)
+    statusLabel.Position = UDim2.new(0.5, 0, 1, -36)
+    statusLabel.Size = UDim2.fromOffset(520, 36)
+    statusLabel.BackgroundColor3 = Color3.fromRGB(20, 16, 22)
+    statusLabel.BackgroundTransparency = 0.25
+    statusLabel.BorderSizePixel = 0
+    statusLabel.Font = Enum.Font.GothamMedium
+    statusLabel.TextSize = 13
+    statusLabel.TextColor3 = CFG.Accent2
+    statusLabel.Text = "egen hub"
+    statusLabel.Parent = statusGui
+    corner(statusLabel, 8)
+    stroke(statusLabel, CFG.Accent2, 1)
+    return statusLabel
+end
+
+local function setStatus(msg, color)
+    local lab = ensureStatus()
+    lab.Text = "egen hub · " .. tostring(msg)
+    if color then lab.TextColor3 = color end
+    log(msg)
+end
+
+local function hideStatusLater(sec)
+    task.delay(sec or 4, function()
+        pcall(function()
+            if statusLabel then tween(statusLabel, 0.4, { TextTransparency = 1, BackgroundTransparency = 1 }) end
+        end)
+        task.delay(0.5, function()
+            pcall(function() if statusGui then statusGui:Destroy() end end)
+        end)
+    end)
+end
+
+-- ==================== 스플래시 ====================
 local function playSplash(onDone)
     destroyOld()
     local gui = Instance.new("ScreenGui")
@@ -161,13 +169,6 @@ local function playSplash(onDone)
     bg.BackgroundTransparency = 1
     bg.BorderSizePixel = 0
     bg.Parent = gui
-
-    local veil = Instance.new("Frame")
-    veil.Size = UDim2.fromScale(1, 1)
-    veil.BackgroundColor3 = CFG.Bg
-    veil.BackgroundTransparency = 1
-    veil.BorderSizePixel = 0
-    veil.Parent = bg
 
     local title = Instance.new("TextLabel")
     title.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -198,11 +199,9 @@ local function playSplash(onDone)
     barBg.Position = UDim2.new(0.5, 0, 0.46, 78)
     barBg.Size = UDim2.fromOffset(180, 3)
     barBg.BackgroundColor3 = Color3.fromRGB(40, 35, 42)
-    barBg.BackgroundTransparency = 1
     barBg.BorderSizePixel = 0
     barBg.Parent = bg
     corner(barBg, 2)
-
     local bar = Instance.new("Frame")
     bar.Size = UDim2.fromOffset(0, 3)
     bar.BackgroundColor3 = CFG.Accent
@@ -210,42 +209,23 @@ local function playSplash(onDone)
     bar.Parent = barBg
     corner(bar, 2)
 
-    local line = Instance.new("Frame")
-    line.AnchorPoint = Vector2.new(0.5, 0.5)
-    line.Position = UDim2.fromScale(0.5, 0.46)
-    line.Size = UDim2.fromOffset(0, 2)
-    line.BackgroundColor3 = CFG.Accent2
-    line.BackgroundTransparency = 0.2
-    line.BorderSizePixel = 0
-    line.Parent = bg
-
-    -- 인트로
-    tween(veil, 0.45, { BackgroundTransparency = 0.15 })
-    tween(bg, 0.45, { BackgroundTransparency = 0.2 })
-    task.wait(0.15)
-    tween(title, 0.55, { TextTransparency = 0 })
-    tween(sub, 0.55, { TextTransparency = 0.15 })
-    tween(barBg, 0.4, { BackgroundTransparency = 0.3 })
-    tween(line, 0.5, { Size = UDim2.fromOffset(220, 2) })
-    task.wait(0.2)
-    tween(bar, 1.1, { Size = UDim2.fromOffset(180, 3) }, Enum.EasingStyle.Quad)
-
-    task.wait(1.25)
-    tween(title, 0.4, { TextTransparency = 1 })
-    tween(sub, 0.4, { TextTransparency = 1 })
-    tween(barBg, 0.4, { BackgroundTransparency = 1 })
-    tween(bar, 0.4, { BackgroundTransparency = 1 })
-    tween(line, 0.35, { BackgroundTransparency = 1, Size = UDim2.fromOffset(40, 2) })
-    tween(veil, 0.4, { BackgroundTransparency = 1 })
-    tween(bg, 0.4, { BackgroundTransparency = 1 })
-    task.wait(0.45)
+    tween(bg, 0.4, { BackgroundTransparency = 0.25 })
+    task.wait(0.12)
+    tween(title, 0.5, { TextTransparency = 0 })
+    tween(sub, 0.5, { TextTransparency = 0.15 })
+    tween(bar, 1.0, { Size = UDim2.fromOffset(180, 3) })
+    task.wait(1.15)
+    tween(title, 0.35, { TextTransparency = 1 })
+    tween(sub, 0.35, { TextTransparency = 1 })
+    tween(barBg, 0.35, { BackgroundTransparency = 1 })
+    tween(bar, 0.35, { BackgroundTransparency = 1 })
+    tween(bg, 0.35, { BackgroundTransparency = 1 })
+    task.wait(0.4)
     pcall(function() gui:Destroy() end)
     if onDone then onDone() end
 end
 
--- ============================================================
--- 키 검증
--- ============================================================
+-- ==================== 키 ====================
 local function loadRemoteKeys()
     local set = {}
     for _, k in ipairs(CFG.Keys) do
@@ -271,23 +251,15 @@ end
 
 local function readSavedKey()
     local ok, data = pcall(function()
-        if isfile and isfile(CFG.RememberFile) then
-            return readfile(CFG.RememberFile)
-        end
+        if isfile and isfile(CFG.RememberFile) then return readfile(CFG.RememberFile) end
         return nil
     end)
-    if ok and type(data) == "string" then
-        return (data:match("^%s*(.-)%s*$") or "")
-    end
+    if ok and type(data) == "string" then return (data:match("^%s*(.-)%s*$") or "") end
     return ""
 end
 
 local function saveKey(key)
-    pcall(function()
-        if writefile then
-            writefile(CFG.RememberFile, key)
-        end
-    end)
+    pcall(function() if writefile then writefile(CFG.RememberFile, key) end end)
 end
 
 local function validateKey(input, keySet)
@@ -297,14 +269,11 @@ local function validateKey(input, keySet)
     return keySet[k] == true or keySet[string.lower(k)] == true
 end
 
--- ============================================================
--- 키 입력 UI
--- ============================================================
 local function showAuth(onSuccess)
     local keySet = loadRemoteKeys()
     local saved = readSavedKey()
     if saved ~= "" and validateKey(saved, keySet) then
-        notify("egen hub", "저장된 키로 로그인", "Success")
+        setStatus("저장된 키로 로그인", CFG.Ok)
         onSuccess(saved)
         return
     end
@@ -327,15 +296,10 @@ local function showAuth(onSuccess)
     card.Position = UDim2.fromScale(0.5, 0.5)
     card.Size = UDim2.fromOffset(380, 260)
     card.BackgroundColor3 = CFG.Panel
-    card.BackgroundTransparency = 0.08
     card.BorderSizePixel = 0
     card.Parent = gui
     corner(card, 14)
     stroke(card, CFG.Accent2, 1.2)
-
-    -- 살짝 등장
-    card.Size = UDim2.fromOffset(340, 230)
-    tween(card, 0.45, { Size = UDim2.fromOffset(380, 260) })
 
     local brand = Instance.new("TextLabel")
     brand.Position = UDim2.fromOffset(24, 22)
@@ -364,9 +328,8 @@ local function showAuth(onSuccess)
     box.Size = UDim2.fromOffset(332, 42)
     box.BackgroundColor3 = Color3.fromRGB(16, 14, 18)
     box.BorderSizePixel = 0
-    box.PlaceholderText = "XXXX-XXXX-XXXX"
+    box.PlaceholderText = "egen-dev-2026"
     box.Text = ""
-    box.ClearTextOnFocus = false
     box.Font = Enum.Font.GothamMedium
     box.TextSize = 15
     box.TextColor3 = CFG.Text
@@ -395,168 +358,148 @@ local function showAuth(onSuccess)
     btn.Font = Enum.Font.GothamBold
     btn.TextSize = 15
     btn.TextColor3 = Color3.fromRGB(40, 20, 30)
-    btn.AutoButtonColor = false
     btn.Parent = card
     corner(btn, 10)
-
-    local gradient = Instance.new("UIGradient")
-    gradient.Color = ColorSequence.new({
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, Color3.fromRGB(247, 198, 150)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 184, 200)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(232, 170, 190)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 170, 190)),
     })
-    gradient.Rotation = 25
-    gradient.Parent = btn
+    g.Parent = btn
 
     local busy = false
     local function tryAuth()
         if busy then return end
         busy = true
-        local input = box.Text
         status.TextColor3 = CFG.Dim
         status.Text = "확인 중..."
-        task.wait(0.25)
-        -- 키 목록 새로고침 (원격 변경 반영)
+        task.wait(0.2)
         keySet = loadRemoteKeys()
-        if validateKey(input, keySet) then
+        if validateKey(box.Text, keySet) then
             status.TextColor3 = CFG.Ok
             status.Text = "인증 성공"
-            saveKey(input:match("^%s*(.-)%s*$"))
-            tween(btn, 0.25, { BackgroundTransparency = 0.2 })
-            task.wait(0.45)
+            saveKey(box.Text:match("^%s*(.-)%s*$"))
+            task.wait(0.35)
             pcall(function() gui:Destroy() end)
-            onSuccess(input)
+            onSuccess(box.Text)
         else
             status.TextColor3 = CFG.Risk
-            status.Text = "키가 올바르지 않습니다"
-            tween(card, 0.05, { Position = UDim2.fromScale(0.5, 0.5) + UDim2.fromOffset(6, 0) })
-            task.wait(0.05)
-            tween(card, 0.05, { Position = UDim2.fromScale(0.5, 0.5) + UDim2.fromOffset(-6, 0) })
-            task.wait(0.05)
-            tween(card, 0.08, { Position = UDim2.fromScale(0.5, 0.5) })
+            status.Text = "키가 올바르지 않습니다 (egen-dev-2026)"
             busy = false
         end
     end
-
     btn.MouseButton1Click:Connect(tryAuth)
-    box.FocusLost:Connect(function(enter)
-        if enter then tryAuth() end
-    end)
+    box.FocusLost:Connect(function(e) if e then tryAuth() end end)
 end
 
--- ============================================================
--- 게임 감지 + 스크립트 로드
--- ============================================================
+-- ==================== 게임 감지 ====================
+local function getGameNameLower()
+    local names = {}
+    pcall(function() table.insert(names, string.lower(tostring(game.Name or ""))) end)
+    pcall(function()
+        local info = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+        if info and info.Name then table.insert(names, string.lower(tostring(info.Name))) end
+    end)
+    pcall(function()
+        -- 일부 실행기/게임에서 PlaceId 정보
+        local ok, info = pcall(function()
+            return game:GetService("MarketplaceService"):GetProductInfo(game.GameId, Enum.InfoType.Asset)
+        end)
+    end)
+    return table.concat(names, " ")
+end
+
 local function resolveScriptPath()
     local placeId = game.PlaceId
     local gameId = game.GameId
-    local name = (safe(function() return game:GetService("MarketplaceService"):GetProductInfo(placeId).Name end) or ""):lower()
 
     if CFG.Games[placeId] then
-        return CFG.Games[placeId], "place:" .. tostring(placeId)
+        return CFG.Games[placeId], "placeId=" .. tostring(placeId)
     end
     if CFG.Games[gameId] then
-        return CFG.Games[gameId], "game:" .. tostring(gameId)
+        return CFG.Games[gameId], "gameId=" .. tostring(gameId)
     end
+
+    local name = getGameNameLower()
+    log("detect name:", name, "placeId:", placeId)
 
     for _, rule in ipairs(CFG.GameNameMatch) do
         for _, kw in ipairs(rule.keywords) do
             if name:find(string.lower(kw), 1, true) then
-                return rule.path, "name:" .. kw
+                return rule.path, "name contains '" .. kw .. "'"
             end
         end
     end
 
-    return CFG.UniversalPath, "universal"
+    -- 이름 감지 실패해도 라이벌 계열 PlaceId 대역은 없음 → universal
+    -- 사용자가 라이벌인데 이름이 안 잡히면 rivals 강제 시도 옵션:
+    -- 환경변수 없이, 기본은 universal. 디버그용으로 placeId 출력.
+    return CFG.UniversalPath, "universal (name='" .. name .. "' place=" .. tostring(placeId) .. ")"
 end
 
 local function loadGameScript()
     local rel, reason = resolveScriptPath()
     local url = CFG.BaseUrl .. rel
-    notify("egen hub", "스크립트 로드 중 · " .. reason, "Info")
-    print("[egen hub] GET", url)
+    setStatus("감지: " .. reason, CFG.Dim)
+    task.wait(0.35)
+    setStatus("다운로드 중 · " .. rel, CFG.Accent2)
+    log("GET", url)
 
     local body = httpGet(url)
     if not body then
-        -- 전용 실패 시 유니버설 재시도
+        setStatus("다운로드 실패 · " .. rel, CFG.Risk)
         if rel ~= CFG.UniversalPath then
-            notify("egen hub", "전용 스크립트 실패 → 유니버설 시도", "Warn")
+            task.wait(0.4)
+            setStatus("유니버설로 재시도...", CFG.Dim)
             url = CFG.BaseUrl .. CFG.UniversalPath
             body = httpGet(url)
+            rel = CFG.UniversalPath
         end
     end
 
     if not body then
-        notify("egen hub", "스크립트를 불러오지 못했습니다", "Error")
-        warn("[egen hub] load failed:", url)
+        setStatus("스크립트를 받지 못함 (네트워크/URL)", CFG.Risk)
+        hideStatusLater(8)
         return false
     end
 
+    setStatus(string.format("컴파일 중 · %d bytes", #body), CFG.Accent2)
     local fn, err = loadstring(body)
     if not fn then
-        notify("egen hub", "컴파일 실패", "Error")
-        warn("[egen hub] compile:", err)
+        setStatus("컴파일 실패: " .. tostring(err):sub(1, 60), CFG.Risk)
+        warn("[egen hub] compile", err)
+        hideStatusLater(10)
         return false
     end
 
+    setStatus("실행 중 · " .. rel, CFG.Ok)
     local ok, runErr = pcall(fn)
     if not ok then
-        notify("egen hub", "실행 오류", "Error")
-        warn("[egen hub] runtime:", runErr)
+        setStatus("실행 오류: " .. tostring(runErr):sub(1, 70), CFG.Risk)
+        warn("[egen hub] runtime", runErr)
+        hideStatusLater(12)
         return false
     end
 
-    notify("egen hub", "로드 완료 · " .. rel, "Success")
+    setStatus("로드 완료 · " .. rel, CFG.Ok)
+    hideStatusLater(3)
     return true
 end
 
--- 간단한 로드 상태 오버레이
-local function showLoadingThen(run)
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "EgenHubMain"
-    gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 9997
-    parentGui(gui)
-
-    local label = Instance.new("TextLabel")
-    label.AnchorPoint = Vector2.new(0.5, 1)
-    label.Position = UDim2.new(0.5, 0, 1, -40)
-    label.Size = UDim2.fromOffset(360, 28)
-    label.BackgroundTransparency = 1
-    label.Text = "egen hub · 게임 분석 중..."
-    label.Font = Enum.Font.GothamMedium
-    label.TextSize = 14
-    label.TextColor3 = CFG.Accent2
-    label.Parent = gui
-
-    task.spawn(function()
-        task.wait(0.35)
-        label.Text = "egen hub · 스크립트 불러오는 중..."
-        task.wait(0.2)
-        run()
-        task.wait(0.6)
-        tween(label, 0.35, { TextTransparency = 1 })
-        task.wait(0.4)
-        pcall(function() gui:Destroy() end)
-    end)
-end
-
--- ============================================================
--- 엔트리
--- ============================================================
+-- ==================== 엔트리 ====================
 task.spawn(function()
     local ok, err = pcall(function()
         playSplash(function()
-            showAuth(function(_key)
-                showLoadingThen(function()
+            showAuth(function()
+                task.spawn(function()
                     loadGameScript()
                 end)
             end)
         end)
     end)
     if not ok then
-        warn("[egen hub] fatal:", err)
-        -- 스플래시 실패해도 인증 시도
+        warn("[egen hub] fatal", err)
+        setStatus("치명적 오류: " .. tostring(err), CFG.Risk)
         pcall(function()
             showAuth(function()
                 loadGameScript()
