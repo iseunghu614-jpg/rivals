@@ -26,6 +26,7 @@ local CFG = {
     },
     GameNameMatch = {
         { keywords = { "rivals" }, path = "games/rivals.lua" },
+        { keywords = { "untitled boxing", "boxing game", "boxing" }, path = "games/untitled_boxing.lua" },
         { keywords = { "strongest battlegrounds", "the strongest", "battlegrounds", "tsb" }, path = "games/tsb.lua" },
     },
     UniversalPath = "games/universal.lua",
