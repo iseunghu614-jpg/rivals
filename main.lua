@@ -22,7 +22,7 @@ local CFG = {
     -- 원격 키 목록 (선택). 있으면 여기 줄도 추가됨
     KeysUrl = "https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/keys.txt",
     -- 키 받는 링크 (Get Key 버튼). 디스코드/링크버트 등으로 바꾸면 됨
-    KeyLink = "https://discord.gg/your-server",
+    KeyLink = "https://discord.gg/bhnUPa3tgx",
     BaseUrl = "https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/",
     Games = {
         [10449761463] = "games/tsb.lua",
