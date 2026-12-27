@@ -48,7 +48,7 @@ local GAME_LIST = {
         name = "Untitled Boxing",
         desc = "Auto Dodge",
         path = "games/untitled_boxing.lua",
-        thumb = nil,
+        thumb = "rbxthumb://type=GameIcon&id=4730278139&w=150&h=150",
         icon = "assets/boxing.png",
         color = Color3.fromRGB(200, 90, 80),
     },
@@ -57,7 +57,7 @@ local GAME_LIST = {
         name = "TSB",
         desc = "The Strongest Battlegrounds",
         path = "games/tsb.lua",
-        thumb = "rbxthumb://type=GameIcon&id=10449761463&w=150&h=150",
+        thumb = "rbxthumb://type=GameIcon&id=3808081382&w=150&h=150",
         icon = "assets/tsb.png",
         color = Color3.fromRGB(180, 140, 60),
     },
@@ -565,6 +565,21 @@ local function showGameSelect()
         pcall(function() gui:Destroy() end)
     end)
 
+    local hideBtn = Instance.new("TextButton")
+    hideBtn.Position = UDim2.new(1, -74, 0, 12)
+    hideBtn.Size = UDim2.fromOffset(28, 28)
+    hideBtn.BackgroundColor3 = CFG.Panel2
+    hideBtn.Text = "-"
+    hideBtn.Font = Enum.Font.GothamBold
+    hideBtn.TextSize = 16
+    hideBtn.TextColor3 = CFG.Dim
+    hideBtn.BorderSizePixel = 0
+    hideBtn.Parent = panel
+    corner(hideBtn, 6)
+    hideBtn.MouseButton1Click:Connect(function()
+        gui.Enabled = false
+    end)
+
     local scroll = Instance.new("ScrollingFrame")
     scroll.Position = UDim2.fromOffset(16, 64)
     scroll.Size = UDim2.new(1, -32, 1, -80)
@@ -687,6 +702,51 @@ local function showGameSelect()
         addCard(g, i)
     end
 end
+
+
+-- ========== Global UI keys: + toggle, - hide, X close select ==========
+local UIS = game:GetService("UserInputService")
+local uiHidden = false
+
+local function findHubGuis()
+    local list = {}
+    local function scan(parent)
+        if not parent then return end
+        for _, c in ipairs(parent:GetChildren()) do
+            if c:IsA("ScreenGui") and (c.Name:find("Egen") or c.Name:find("Rayfield") or c.Name:find("egen")) then
+                table.insert(list, c)
+            end
+        end
+    end
+    pcall(function() scan(game:GetService("CoreGui")) end)
+    pcall(function() scan(LocalPlayer:FindFirstChild("PlayerGui")) end)
+    return list
+end
+
+UIS.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.Equals or input.KeyCode == Enum.KeyCode.KeypadPlus then
+        -- + toggle all hub-related guis
+        uiHidden = not uiHidden
+        for _, g in ipairs(findHubGuis()) do
+            g.Enabled = not uiHidden
+        end
+        -- also rayfield windows via SetAttribute if any
+        pcall(function()
+            for _, g in ipairs(findHubGuis()) do
+                if g.Name:find("Rayfield") then
+                    g.Enabled = not uiHidden
+                end
+            end
+        end)
+    elseif input.KeyCode == Enum.KeyCode.Minus or input.KeyCode == Enum.KeyCode.KeypadMinus then
+        -- - hide
+        uiHidden = true
+        for _, g in ipairs(findHubGuis()) do
+            g.Enabled = false
+        end
+    end
+end)
 
 -- ========== Entry ==========
 task.spawn(function()
