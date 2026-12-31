@@ -9,30 +9,65 @@ local Cam = workspace.CurrentCamera
 local Glass = loadstring(game:HttpGet("https://ekoobf.xyz/LiquidGlassUI"))()
 
 
+
 local function egenAttachClose(Window, onKill)
-	task.defer(function()
-		task.wait(0.4)
-		local gui = Window and Window.Gui
-		if not gui then
-			pcall(function()
-				local host = (gethui and gethui()) or game:GetService("CoreGui")
-				for _, g in ipairs(host:GetChildren()) do
-					if g:IsA("ScreenGui") and g:FindFirstChild("Minimize", true) then
-						gui = g
-						break
+	task.spawn(function()
+		local UIS = game:GetService("UserInputService")
+		local TS = game:GetService("TweenService")
+
+		-- + shows, Delete asks close
+		pcall(function()
+			UIS.InputBegan:Connect(function(input, gp)
+				if gp then return end
+				if input.KeyCode == Enum.KeyCode.Equals or input.KeyCode == Enum.KeyCode.KeypadPlus then
+					pcall(function()
+						if Window.SetOpen then Window:SetOpen(true) end
+					end)
+				elseif input.KeyCode == Enum.KeyCode.Delete then
+					-- fire same as X
+					local host = (Window.Gui and Window.Gui.Parent) or (gethui and gethui()) or game:GetService("CoreGui")
+					if host and host:FindFirstChild("EgenCloseAsk") then return end
+					-- reuse by simulating click if button exists
+					local btn = Window.Gui and Window.Gui:FindFirstChild("EgenCloseX", true)
+					if btn then
+						pcall(function() btn:Activate() end)
 					end
 				end
 			end)
+		end)
+
+		local minBtn, rootFrm, gui
+		for _ = 1, 40 do
+			gui = Window and Window.Gui
+			if not gui then
+				pcall(function()
+					local host = (gethui and gethui()) or game:GetService("CoreGui")
+					for _, g in ipairs(host:GetChildren()) do
+						if g:IsA("ScreenGui") then
+							local m = g:FindFirstChild("Minimize", true)
+							if m then gui = g break end
+						end
+					end
+				end)
+			end
+			if gui then
+				minBtn = gui:FindFirstChild("Minimize", true)
+				rootFrm = Window.Root or gui:FindFirstChild("Root", true) or (minBtn and minBtn.Parent)
+				if minBtn and rootFrm then break end
+			end
+			task.wait(0.1)
 		end
-		if not gui then return end
-		local minBtn = gui:FindFirstChild("Minimize", true)
-		local rootFrm = gui:FindFirstChild("Root", true) or (minBtn and minBtn.Parent)
-		if not rootFrm or not minBtn then return end
+		if not minBtn or not rootFrm then
+			warn("[egen] minimize not found · fallback X top-right")
+			gui = gui or Window.Gui
+			if not gui then return end
+			rootFrm = Window.Root or gui
+			minBtn = nil
+		end
 		if rootFrm:FindFirstChild("EgenCloseX") then return end
 
 		local accent = Color3.fromRGB(120, 190, 255)
 		pcall(function()
-			if Window.Accent then accent = Window.Accent end
 			if Window._color then accent = Window._color end
 		end)
 
@@ -40,23 +75,29 @@ local function egenAttachClose(Window, onKill)
 		x.Name = "EgenCloseX"
 		x.Size = UDim2.fromOffset(34, 34)
 		x.AnchorPoint = Vector2.new(0.5, 0.5)
-		x.Position = UDim2.new(minBtn.Position.X.Scale, minBtn.Position.X.Offset - 40, minBtn.Position.Y.Scale, minBtn.Position.Y.Offset)
+		if minBtn then
+			x.Position = UDim2.new(minBtn.Position.X.Scale, minBtn.Position.X.Offset - 42, minBtn.Position.Y.Scale, minBtn.Position.Y.Offset)
+			x.ZIndex = (minBtn.ZIndex or 10) + 5
+			minBtn:GetPropertyChangedSignal("Position"):Connect(function()
+				x.Position = UDim2.new(minBtn.Position.X.Scale, minBtn.Position.X.Offset - 42, minBtn.Position.Y.Scale, minBtn.Position.Y.Offset)
+			end)
+		else
+			x.Position = UDim2.new(1, -80, 0, 38)
+			x.ZIndex = 50
+		end
 		x.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		x.BackgroundTransparency = 0.86
 		x.Text = ""
 		x.AutoButtonColor = false
-		x.ZIndex = (minBtn.ZIndex or 1) + 2
 		x.Parent = rootFrm
 		Instance.new("UICorner", x).CornerRadius = UDim.new(1, 0)
 
-		-- X drawn as two lines (cleaner than text)
 		local function arm(rot)
 			local f = Instance.new("Frame")
 			f.AnchorPoint = Vector2.new(0.5, 0.5)
 			f.Position = UDim2.fromScale(0.5, 0.5)
 			f.Size = UDim2.fromOffset(14, 2)
 			f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			f.BackgroundTransparency = 0.1
 			f.BorderSizePixel = 0
 			f.Rotation = rot
 			f.Parent = x
@@ -65,15 +106,9 @@ local function egenAttachClose(Window, onKill)
 		arm(45)
 		arm(-45)
 
-		minBtn:GetPropertyChangedSignal("Position"):Connect(function()
-			x.Position = UDim2.new(minBtn.Position.X.Scale, minBtn.Position.X.Offset - 40, minBtn.Position.Y.Scale, minBtn.Position.Y.Offset)
-		end)
-
 		local function ask()
-			local host = gui.Parent or (gethui and gethui()) or game:GetService("CoreGui")
-			if host:FindFirstChild("EgenCloseAsk") then
-				host.EgenCloseAsk:Destroy()
-			end
+			local host = (gui and gui.Parent) or (gethui and gethui()) or game:GetService("CoreGui")
+			if host:FindFirstChild("EgenCloseAsk") then return end
 			local sg = Instance.new("ScreenGui")
 			sg.Name = "EgenCloseAsk"
 			sg.DisplayOrder = 100000
@@ -96,7 +131,6 @@ local function egenAttachClose(Window, onKill)
 			card.BorderSizePixel = 0
 			card.Parent = dim
 			Instance.new("UICorner", card).CornerRadius = UDim.new(0, 18)
-
 			local stroke = Instance.new("UIStroke", card)
 			stroke.Color = accent
 			stroke.Thickness = 1.2
@@ -111,7 +145,6 @@ local function egenAttachClose(Window, onKill)
 			title.TextXAlignment = Enum.TextXAlignment.Left
 			title.TextColor3 = Color3.fromRGB(245, 248, 255)
 			title.Text = "종료할까요?"
-			title.TextTransparency = 1
 			title.Parent = card
 
 			local desc = Instance.new("TextLabel")
@@ -125,7 +158,6 @@ local function egenAttachClose(Window, onKill)
 			desc.TextWrapped = true
 			desc.TextColor3 = Color3.fromRGB(180, 195, 220)
 			desc.Text = "egen hub를 완전히 종료합니다. 숨기려면 − 버튼을 사용하세요."
-			desc.TextTransparency = 1
 			desc.Parent = card
 
 			local yes = Instance.new("TextButton")
@@ -137,7 +169,6 @@ local function egenAttachClose(Window, onKill)
 			yes.Font = Enum.Font.GothamBold
 			yes.TextSize = 14
 			yes.TextColor3 = Color3.fromRGB(10, 16, 28)
-			yes.AutoButtonColor = true
 			yes.Parent = card
 			Instance.new("UICorner", yes).CornerRadius = UDim.new(0, 12)
 
@@ -150,20 +181,13 @@ local function egenAttachClose(Window, onKill)
 			no.Font = Enum.Font.GothamBold
 			no.TextSize = 14
 			no.TextColor3 = Color3.fromRGB(230, 238, 255)
-			no.AutoButtonColor = true
 			no.Parent = card
 			Instance.new("UICorner", no).CornerRadius = UDim.new(0, 12)
 
-			-- open anim
-			local TS = game:GetService("TweenService")
-			local function tw(o, ti, props)
-				TS:Create(o, TweenInfo.new(ti, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props):Play()
-			end
-			tw(card, 0.35, { Size = UDim2.fromOffset(320, 170), BackgroundTransparency = 0.04 })
-			task.delay(0.05, function()
-				tw(title, 0.25, { TextTransparency = 0 })
-				tw(desc, 0.3, { TextTransparency = 0.1 })
-			end)
+			TS:Create(card, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				Size = UDim2.fromOffset(320, 170),
+				BackgroundTransparency = 0.04,
+			}):Play()
 
 			yes.MouseButton1Click:Connect(function()
 				pcall(onKill)
@@ -173,7 +197,10 @@ local function egenAttachClose(Window, onKill)
 				sg:Destroy()
 			end)
 			no.MouseButton1Click:Connect(function()
-				tw(card, 0.2, { Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1 })
+				TS:Create(card, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Size = UDim2.fromOffset(0, 0),
+					BackgroundTransparency = 1,
+				}):Play()
 				task.delay(0.22, function()
 					sg:Destroy()
 				end)
@@ -181,8 +208,10 @@ local function egenAttachClose(Window, onKill)
 		end
 
 		x.MouseButton1Click:Connect(ask)
+		print("[egen] X button attached")
 	end)
 end
+
 
 
 local Window = Glass.new({
