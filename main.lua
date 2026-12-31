@@ -1,4 +1,5 @@
 --!nonstrict
+print("[egen hub] boot start")
 --[[
     egen hub v1.4 — key → game select → load
     loadstring(game:HttpGet("https://raw.githubusercontent.com/iseunghu614-jpg/rivals/main/main.lua"))()
@@ -141,9 +142,15 @@ end
 local function parentGui(gui)
     gui.ResetOnSpawn = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    pcall(function() gui.Parent = CoreGui end)
+    gui.DisplayOrder = 99999
+    local ok = false
+    pcall(function()
+        if gethui then gui.Parent = gethui() ok = gui.Parent ~= nil end
+    end)
+    if not ok then pcall(function() gui.Parent = CoreGui ok = gui.Parent ~= nil end) end
+    if not ok then pcall(function() gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end) end
     if not gui.Parent then
-        pcall(function() gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end)
+        warn("[egen hub] GUI parent failed")
     end
 end
 
@@ -569,25 +576,8 @@ local function detectGame()
     return nil, "none"
 end
 
-local function afterAuth()
-    local matched, how = detectGame()
-    if matched and matched.id ~= "universal" then
-        setStatus("detected · " .. matched.name .. " (" .. tostring(how) .. ")", CFG.Ok)
-        task.wait(0.6)
-        local ok = loadPath(matched.path)
-        if not ok then
-            setStatus("auto-load fail · opening select", CFG.Risk)
-            task.wait(0.8)
-            showGameSelect()
-        end
-    else
-        setStatus("unknown game · select or universal", CFG.Accent2)
-        task.wait(0.4)
-        showGameSelect()
-    end
-end
-
-local function showGameSelect()
+local showGameSelect
+showGameSelect = function()
     local gui = Instance.new("ScreenGui")
     gui.Name = "EgenHubSelect"
     gui.IgnoreGuiInset = true
@@ -806,6 +796,30 @@ local function findHubGuis()
     return list
 end
 
+local function afterAuth()
+    local matched, how = detectGame()
+    if matched and matched.id ~= "universal" then
+        setStatus("detected · " .. matched.name .. " (" .. tostring(how) .. ")", CFG.Ok)
+        task.wait(0.6)
+        local ok = loadPath(matched.path)
+        if not ok then
+            setStatus("auto-load fail · opening select", CFG.Risk)
+            task.wait(0.8)
+            showGameSelect()
+        end
+    else
+        setStatus("unknown game · select or universal", CFG.Accent2)
+        task.wait(0.4)
+        local okS, errS = pcall(showGameSelect)
+        if not okS then
+            warn("[egen hub] showGameSelect fail:", errS)
+            setStatus("select UI error · check console", CFG.Risk)
+        end
+    end
+end
+
+
+
 UIS.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.Equals or input.KeyCode == Enum.KeyCode.KeypadPlus then
@@ -832,16 +846,22 @@ UIS.InputBegan:Connect(function(input, gp)
 end)
 
 -- ========== Entry ==========
+print("[egen hub] entry")
 task.spawn(function()
+    print("[egen hub] spawn")
     local ok, err = pcall(function()
         playSplash(function()
+            print("[egen hub] splash done")
             showAuth(function()
+                print("[egen hub] auth done")
                 afterAuth()
             end)
         end)
     end)
     if not ok then
-        warn("[egen hub]", err)
-        showAuth(function() showGameSelect() end)
+        warn("[egen hub] crash:", err)
+        pcall(function()
+            showAuth(function() showGameSelect() end)
+        end)
     end
 end)
