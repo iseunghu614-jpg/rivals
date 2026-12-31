@@ -38,7 +38,8 @@ local GAME_LIST = {
         name = "Rivals",
         desc = "ESP · Aim · Silent",
         path = "games/rivals.lua",
-        -- 공식 게임 아이콘 (항상 표시됨)
+        placeIds = { 17625359962 },
+        keywords = { "rivals" },
         thumb = "rbxthumb://type=GameIcon&id=6035872082&w=150&h=150",
         icon = "assets/rivals.png",
         color = Color3.fromRGB(80, 120, 200),
@@ -48,6 +49,8 @@ local GAME_LIST = {
         name = "Untitled Boxing",
         desc = "Auto Dodge",
         path = "games/untitled_boxing.lua",
+        placeIds = { 13621938427 },
+        keywords = { "untitled boxing", "boxing game" },
         thumb = "rbxthumb://type=GameIcon&id=4730278139&w=150&h=150",
         icon = "assets/boxing.png",
         color = Color3.fromRGB(200, 90, 80),
@@ -57,6 +60,8 @@ local GAME_LIST = {
         name = "TSB",
         desc = "The Strongest Battlegrounds",
         path = "games/tsb.lua",
+        placeIds = { 10449761463 },
+        keywords = { "strongest battlegrounds", "the strongest", "battlegrounds", "tsb" },
         thumb = "rbxthumb://type=GameIcon&id=3808081382&w=150&h=150",
         icon = "assets/tsb.png",
         color = Color3.fromRGB(180, 140, 60),
@@ -66,6 +71,8 @@ local GAME_LIST = {
         name = "Universal",
         desc = "All games · Move · ESP · Aim",
         path = "games/universal.lua",
+        placeIds = {},
+        keywords = {},
         thumb = "rbxasset://textures/ui/common/roblox_logo@3x.png",
         icon = "assets/universal.png",
         color = Color3.fromRGB(30, 100, 220),
@@ -504,6 +511,82 @@ local function loadPath(rel)
 end
 
 -- ========== Game select ==========
+
+
+-- ========== Auto detect current game (hub-style) ==========
+local function getGameNameLower()
+    local name = ""
+    pcall(function()
+        name = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name or ""
+    end)
+    if name == "" then
+        pcall(function() name = tostring(game.Name or "") end)
+    end
+    return string.lower(name), name
+end
+
+local function detectGame()
+    local placeId = game.PlaceId
+    local gameId = 0
+    pcall(function() gameId = game.GameId end)
+    local nameLower, nameRaw = getGameNameLower()
+    log("detect placeId=", placeId, "gameId=", gameId, "name=", nameRaw)
+
+    -- 1) exact PlaceId
+    for _, g in ipairs(GAME_LIST) do
+        if g.id ~= "universal" and g.placeIds then
+            for _, pid in ipairs(g.placeIds) do
+                if tonumber(pid) == tonumber(placeId) then
+                    return g, "placeId"
+                end
+            end
+        end
+    end
+    -- 2) universe / gameId if listed
+    for _, g in ipairs(GAME_LIST) do
+        if g.id ~= "universal" and g.gameIds then
+            for _, gid in ipairs(g.gameIds) do
+                if tonumber(gid) == tonumber(gameId) then
+                    return g, "gameId"
+                end
+            end
+        end
+    end
+    -- 3) name keywords
+    for _, g in ipairs(GAME_LIST) do
+        if g.id ~= "universal" and g.keywords then
+            for _, kw in ipairs(g.keywords) do
+                if nameLower:find(string.lower(kw), 1, true) then
+                    return g, "name"
+                end
+            end
+        end
+    end
+    -- 4) universal
+    for _, g in ipairs(GAME_LIST) do
+        if g.id == "universal" then return g, "fallback" end
+    end
+    return nil, "none"
+end
+
+local function afterAuth()
+    local matched, how = detectGame()
+    if matched and matched.id ~= "universal" then
+        setStatus("detected · " .. matched.name .. " (" .. tostring(how) .. ")", CFG.Ok)
+        task.wait(0.6)
+        local ok = loadPath(matched.path)
+        if not ok then
+            setStatus("auto-load fail · opening select", CFG.Risk)
+            task.wait(0.8)
+            showGameSelect()
+        end
+    else
+        setStatus("unknown game · select or universal", CFG.Accent2)
+        task.wait(0.4)
+        showGameSelect()
+    end
+end
+
 local function showGameSelect()
     local gui = Instance.new("ScreenGui")
     gui.Name = "EgenHubSelect"
@@ -753,7 +836,7 @@ task.spawn(function()
     local ok, err = pcall(function()
         playSplash(function()
             showAuth(function()
-                showGameSelect()
+                afterAuth()
             end)
         end)
     end)
