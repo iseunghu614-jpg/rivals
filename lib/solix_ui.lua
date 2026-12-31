@@ -1,4 +1,4 @@
--- egen Solix-style UI (shared)
+-- egen Solix-style UI + glass anim
 local TweenService = game:GetService("TweenService")
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -8,10 +8,21 @@ local PG = LP:WaitForChild("PlayerGui")
 local M = {}
 M._wins = {}
 
-local function tween(o, t, props)
+local function tween(o, t, props, style)
+	style = style or Enum.EasingStyle.Quint
 	pcall(function()
-		TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+		TweenService:Create(o, TweenInfo.new(t, style, Enum.EasingDirection.Out), props):Play()
 	end)
+end
+
+local function parentGui(gui)
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 99990
+	local ok = false
+	pcall(function() if gethui then gui.Parent = gethui() ok = gui.Parent ~= nil end end)
+	if not ok then pcall(function() gui.Parent = game:GetService("CoreGui") ok = gui.Parent ~= nil end) end
+	if not ok then gui.Parent = PG end
 end
 
 function M.CreateWindow(opts)
@@ -21,37 +32,40 @@ function M.CreateWindow(opts)
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "EgenSolixUI"
-	gui.ResetOnSpawn = false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	pcall(function() gui.Parent = game:GetService("CoreGui") end)
-	if not gui.Parent then gui.Parent = PG end
+	parentGui(gui)
 
 	local root = Instance.new("Frame")
 	root.Name = "Root"
-	root.Size = UDim2.fromOffset(620, 420)
-	root.Position = UDim2.new(0.5, -310, 0.5, -210)
+	root.Size = UDim2.fromOffset(0, 0)
+	root.Position = UDim2.new(0.5, 0, 0.5, 0)
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
 	root.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
-	root.BackgroundTransparency = 0.08
+	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
+	root.ClipsDescendants = true
 	root.Parent = gui
 	Instance.new("UICorner", root).CornerRadius = UDim.new(0, 12)
 	local stroke = Instance.new("UIStroke", root)
 	stroke.Color = accent
-	stroke.Thickness = 1
-	stroke.Transparency = 0.45
+	stroke.Thickness = 1.2
+	stroke.Transparency = 1
+
+	-- open anim
+	tween(root, 0.45, { Size = UDim2.fromOffset(640, 440), BackgroundTransparency = 0.06 })
+	tween(stroke, 0.45, { Transparency = 0.4 })
 
 	local top = Instance.new("Frame")
-	top.Size = UDim2.new(1, 0, 0, 40)
+	top.Size = UDim2.new(1, 0, 0, 42)
 	top.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
-	top.BackgroundTransparency = 0.15
+	top.BackgroundTransparency = 0.12
 	top.BorderSizePixel = 0
 	top.Parent = root
 	Instance.new("UICorner", top).CornerRadius = UDim.new(0, 12)
 
 	local titleL = Instance.new("TextLabel")
 	titleL.BackgroundTransparency = 1
-	titleL.Position = UDim2.fromOffset(14, 0)
-	titleL.Size = UDim2.new(1, -100, 1, 0)
+	titleL.Position = UDim2.fromOffset(16, 0)
+	titleL.Size = UDim2.new(1, -120, 1, 0)
 	titleL.Font = Enum.Font.GothamBold
 	titleL.TextSize = 15
 	titleL.TextXAlignment = Enum.TextXAlignment.Left
@@ -59,37 +73,32 @@ function M.CreateWindow(opts)
 	titleL.Text = title
 	titleL.Parent = top
 
-	local meta = Instance.new("TextLabel")
-	meta.BackgroundTransparency = 1
-	meta.Position = UDim2.new(1, -160, 0, 0)
-	meta.Size = UDim2.fromOffset(100, 40)
-	meta.Font = Enum.Font.Gotham
-	meta.TextSize = 11
-	meta.TextColor3 = Color3.fromRGB(140, 160, 190)
-	meta.Text = "egen"
-	meta.TextXAlignment = Enum.TextXAlignment.Right
-	meta.Parent = top
+	local function mkBtn(txt, xOff, bg)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.fromOffset(28, 28)
+		b.Position = UDim2.new(1, xOff, 0.5, -14)
+		b.BackgroundColor3 = bg
+		b.Text = txt
+		b.TextColor3 = Color3.fromRGB(230, 230, 240)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 14
+		b.AutoButtonColor = true
+		b.Parent = top
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+		return b
+	end
 
-	local close = Instance.new("TextButton")
-	close.Size = UDim2.fromOffset(28, 28)
-	close.Position = UDim2.new(1, -34, 0.5, -14)
-	close.BackgroundColor3 = Color3.fromRGB(40, 44, 56)
-	close.Text = "X"
-	close.TextColor3 = Color3.fromRGB(220, 220, 230)
-	close.Font = Enum.Font.GothamBold
-	close.TextSize = 12
-	close.Parent = top
-	Instance.new("UICorner", close).CornerRadius = UDim.new(0, 6)
+	local minBtn = mkBtn("-", -68, Color3.fromRGB(40, 44, 56))
+	local closeBtn = mkBtn("X", -34, Color3.fromRGB(50, 36, 40))
 
 	local side = Instance.new("Frame")
-	side.Size = UDim2.new(0, 130, 1, -48)
-	side.Position = UDim2.fromOffset(8, 44)
+	side.Size = UDim2.new(0, 132, 1, -52)
+	side.Position = UDim2.fromOffset(10, 48)
 	side.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
-	side.BackgroundTransparency = 0.2
+	side.BackgroundTransparency = 0.15
 	side.BorderSizePixel = 0
 	side.Parent = root
 	Instance.new("UICorner", side).CornerRadius = UDim.new(0, 8)
-
 	local sideList = Instance.new("UIListLayout", side)
 	sideList.Padding = UDim.new(0, 6)
 	sideList.SortOrder = Enum.SortOrder.LayoutOrder
@@ -100,40 +109,68 @@ function M.CreateWindow(opts)
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"
-	content.Size = UDim2.new(1, -152, 1, -56)
-	content.Position = UDim2.fromOffset(144, 48)
+	content.Size = UDim2.new(1, -156, 1, -60)
+	content.Position = UDim2.fromOffset(148, 50)
 	content.BackgroundTransparency = 1
 	content.Parent = root
 
-	local pages = {}
-	local tabBtns = {}
-	local current
+	local pages, tabBtns, current = {}, {}, nil
+	local hidden = false
 
 	local function showPage(name)
 		current = name
 		for n, p in pairs(pages) do
 			p.Visible = (n == name)
+			if n == name then
+				p.CanvasPosition = Vector2.zero
+			end
 		end
 		for n, b in pairs(tabBtns) do
 			if n == name then
-				b.BackgroundColor3 = accent
+				tween(b, 0.2, { BackgroundColor3 = accent, BackgroundTransparency = 0 })
 				b.TextColor3 = Color3.fromRGB(10, 16, 28)
 			else
-				b.BackgroundColor3 = Color3.fromRGB(28, 34, 46)
+				tween(b, 0.2, { BackgroundColor3 = Color3.fromRGB(28, 34, 46), BackgroundTransparency = 0 })
 				b.TextColor3 = Color3.fromRGB(200, 210, 230)
 			end
 		end
 	end
 
-	local win = {
-		Gui = gui,
-		Root = root,
-		Accent = accent,
-	}
+	local win = { Gui = gui, Root = root, Accent = accent, _flags = {} }
+
+	function win:SetVisible(v)
+		hidden = not v
+		if v then
+			root.Visible = true
+			root.Size = UDim2.fromOffset(0, 0)
+			root.BackgroundTransparency = 1
+			stroke.Transparency = 1
+			tween(root, 0.35, { Size = UDim2.fromOffset(640, 440), BackgroundTransparency = 0.06 })
+			tween(stroke, 0.35, { Transparency = 0.4 })
+		else
+			tween(root, 0.25, { Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1 })
+			tween(stroke, 0.25, { Transparency = 1 })
+			task.delay(0.28, function()
+				if hidden then root.Visible = false end
+			end)
+		end
+	end
+
+	function win:Destroy()
+		tween(root, 0.25, { Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1 })
+		task.delay(0.28, function() pcall(function() gui:Destroy() end) end)
+	end
+
+	minBtn.MouseButton1Click:Connect(function()
+		win:SetVisible(false)
+	end)
+	closeBtn.MouseButton1Click:Connect(function()
+		win:Destroy()
+	end)
 
 	function win:AddTab(name)
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, 0, 0, 32)
+		btn.Size = UDim2.new(1, 0, 0, 34)
 		btn.BackgroundColor3 = Color3.fromRGB(28, 34, 46)
 		btn.Text = name
 		btn.Font = Enum.Font.GothamMedium
@@ -147,7 +184,7 @@ function M.CreateWindow(opts)
 		page.Size = UDim2.fromScale(1, 1)
 		page.BackgroundTransparency = 1
 		page.BorderSizePixel = 0
-		page.ScrollBarThickness = 4
+		page.ScrollBarThickness = 3
 		page.CanvasSize = UDim2.new(0, 0, 0, 0)
 		page.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		page.Visible = false
@@ -156,7 +193,7 @@ function M.CreateWindow(opts)
 		layout.Padding = UDim.new(0, 8)
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		local pad = Instance.new("UIPadding", page)
-		pad.PaddingRight = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 6)
 		pages[name] = page
 
 		btn.MouseButton1Click:Connect(function() showPage(name) end)
@@ -179,8 +216,9 @@ function M.CreateWindow(opts)
 		function tab:AddToggle(o)
 			o = o or {}
 			local row = Instance.new("Frame")
-			row.Size = UDim2.new(1, 0, 0, 36)
+			row.Size = UDim2.new(1, 0, 0, 38)
 			row.BackgroundColor3 = Color3.fromRGB(22, 26, 36)
+			row.BackgroundTransparency = 0.1
 			row.BorderSizePixel = 0
 			row.Parent = page
 			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
@@ -196,15 +234,23 @@ function M.CreateWindow(opts)
 			lab.Parent = row
 			local state = o.Default == true
 			local sw = Instance.new("TextButton")
-			sw.Size = UDim2.fromOffset(44, 22)
-			sw.Position = UDim2.new(1, -54, 0.5, -11)
+			sw.Size = UDim2.fromOffset(46, 24)
+			sw.Position = UDim2.new(1, -56, 0.5, -12)
 			sw.BackgroundColor3 = state and accent or Color3.fromRGB(50, 56, 70)
 			sw.Text = ""
 			sw.Parent = row
 			Instance.new("UICorner", sw).CornerRadius = UDim.new(1, 0)
+			local knob = Instance.new("Frame")
+			knob.Size = UDim2.fromOffset(18, 18)
+			knob.Position = state and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)
+			knob.BackgroundColor3 = Color3.fromRGB(245, 248, 255)
+			knob.BorderSizePixel = 0
+			knob.Parent = sw
+			Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 			sw.MouseButton1Click:Connect(function()
 				state = not state
-				sw.BackgroundColor3 = state and accent or Color3.fromRGB(50, 56, 70)
+				tween(sw, 0.18, { BackgroundColor3 = state and accent or Color3.fromRGB(50, 56, 70) })
+				tween(knob, 0.18, { Position = state and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9) })
 				if o.Callback then pcall(o.Callback, state) end
 			end)
 		end
@@ -214,14 +260,15 @@ function M.CreateWindow(opts)
 			local min, max = o.Min or 0, o.Max or 100
 			local val = o.Default or min
 			local row = Instance.new("Frame")
-			row.Size = UDim2.new(1, 0, 0, 52)
+			row.Size = UDim2.new(1, 0, 0, 54)
 			row.BackgroundColor3 = Color3.fromRGB(22, 26, 36)
+			row.BackgroundTransparency = 0.1
 			row.BorderSizePixel = 0
 			row.Parent = page
 			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
 			local lab = Instance.new("TextLabel")
 			lab.BackgroundTransparency = 1
-			lab.Position = UDim2.fromOffset(12, 4)
+			lab.Position = UDim2.fromOffset(12, 6)
 			lab.Size = UDim2.new(1, -24, 0, 18)
 			lab.Font = Enum.Font.Gotham
 			lab.TextSize = 13
@@ -231,7 +278,7 @@ function M.CreateWindow(opts)
 			lab.Parent = row
 			local bar = Instance.new("Frame")
 			bar.Size = UDim2.new(1, -24, 0, 8)
-			bar.Position = UDim2.fromOffset(12, 32)
+			bar.Position = UDim2.fromOffset(12, 34)
 			bar.BackgroundColor3 = Color3.fromRGB(40, 46, 60)
 			bar.BorderSizePixel = 0
 			bar.Parent = row
@@ -271,7 +318,7 @@ function M.CreateWindow(opts)
 		function tab:AddButton(o)
 			o = o or {}
 			local b = Instance.new("TextButton")
-			b.Size = UDim2.new(1, 0, 0, 34)
+			b.Size = UDim2.new(1, 0, 0, 36)
 			b.BackgroundColor3 = accent
 			b.Text = o.Title or "Button"
 			b.Font = Enum.Font.GothamBold
@@ -287,8 +334,9 @@ function M.CreateWindow(opts)
 		function tab:AddParagraph(o)
 			o = o or {}
 			local lab = Instance.new("TextLabel")
-			lab.Size = UDim2.new(1, 0, 0, 40)
+			lab.Size = UDim2.new(1, 0, 0, 44)
 			lab.BackgroundColor3 = Color3.fromRGB(22, 26, 36)
+			lab.BackgroundTransparency = 0.1
 			lab.BorderSizePixel = 0
 			lab.Font = Enum.Font.Gotham
 			lab.TextSize = 12
@@ -299,19 +347,13 @@ function M.CreateWindow(opts)
 			lab.Text = (o.Title and (o.Title .. "\n") or "") .. (o.Content or "")
 			lab.Parent = page
 			Instance.new("UICorner", lab).CornerRadius = UDim.new(0, 8)
-			local p = Instance.new("UIPadding", lab)
-			p.PaddingLeft = UDim.new(0, 10)
-			p.PaddingTop = UDim.new(0, 6)
+			local pad2 = Instance.new("UIPadding", lab)
+			pad2.PaddingLeft = UDim.new(0, 10)
+			pad2.PaddingTop = UDim.new(0, 6)
 		end
 
 		return tab
 	end
-
-	function win:Destroy()
-		pcall(function() gui:Destroy() end)
-	end
-
-	close.MouseButton1Click:Connect(function() win:Destroy() end)
 
 	-- drag
 	local dragging, dragStart, startPos
@@ -334,11 +376,12 @@ function M.CreateWindow(opts)
 		end
 	end)
 
-	-- keybinds
 	UIS.InputBegan:Connect(function(input, gp)
 		if gp then return end
-		if input.KeyCode == Enum.KeyCode.RightShift then
-			root.Visible = not root.Visible
+		if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Minus or input.KeyCode == Enum.KeyCode.KeypadMinus then
+			win:SetVisible(hidden)
+		elseif input.KeyCode == Enum.KeyCode.Equals or input.KeyCode == Enum.KeyCode.KeypadPlus then
+			win:SetVisible(true)
 		elseif input.KeyCode == Enum.KeyCode.Delete then
 			win:Destroy()
 		end
