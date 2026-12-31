@@ -40,6 +40,7 @@ local GAME_LIST = {
         desc = "ESP · Aim · Silent",
         path = "games/rivals.lua",
         placeIds = { 17625359962 },
+        gameIds = { 6035872082 }, -- universe id
         keywords = { "rivals" },
         thumb = "rbxthumb://type=GameIcon&id=6035872082&w=150&h=150",
         icon = "assets/rivals.png",
@@ -51,7 +52,8 @@ local GAME_LIST = {
         desc = "Auto Dodge",
         path = "games/untitled_boxing.lua",
         placeIds = { 13621938427 },
-        keywords = { "untitled boxing", "boxing game" },
+        gameIds = {},
+        keywords = { "untitled boxing", "boxing game", "untitled boxing game" },
         thumb = "rbxthumb://type=GameIcon&id=4730278139&w=150&h=150",
         icon = "assets/boxing.png",
         color = Color3.fromRGB(200, 90, 80),
@@ -62,6 +64,7 @@ local GAME_LIST = {
         desc = "The Strongest Battlegrounds",
         path = "games/tsb.lua",
         placeIds = { 10449761463 },
+        gameIds = {},
         keywords = { "strongest battlegrounds", "the strongest", "battlegrounds", "tsb" },
         thumb = "rbxthumb://type=GameIcon&id=3808081382&w=150&h=150",
         icon = "assets/tsb.png",
@@ -495,7 +498,7 @@ local function loadPath(rel)
     setStatus("download · " .. rel, CFG.Accent2)
     local body = httpGet(url)
     if not body then
-        setStatus("download fail · " .. rel, CFG.Risk)
+        setStatus("down로드 실패 · " .. rel, CFG.Risk)
         hideStatusLater(8)
         return false
     end
@@ -512,7 +515,7 @@ local function loadPath(rel)
         hideStatusLater(12)
         return false
     end
-    setStatus("loaded · " .. rel, CFG.Ok)
+    setStatus("로드 완료 · " .. rel, CFG.Ok)
     hideStatusLater(3)
     return true
 end
@@ -538,6 +541,7 @@ local function detectGame()
     pcall(function() gameId = game.GameId end)
     local nameLower, nameRaw = getGameNameLower()
     log("detect placeId=", placeId, "gameId=", gameId, "name=", nameRaw)
+    setStatus(string.format("id %s · %s", tostring(placeId), tostring(nameRaw):sub(1, 40)), CFG.Dim)
 
     -- 1) exact PlaceId
     for _, g in ipairs(GAME_LIST) do
@@ -798,23 +802,35 @@ end
 
 local function afterAuth()
     local matched, how = detectGame()
-    if matched and matched.id ~= "universal" then
-        setStatus("detected · " .. matched.name .. " (" .. tostring(how) .. ")", CFG.Ok)
-        task.wait(0.6)
-        local ok = loadPath(matched.path)
-        if not ok then
-            setStatus("auto-load fail · opening select", CFG.Risk)
-            task.wait(0.8)
-            showGameSelect()
+    if not matched then
+        for _, g in ipairs(GAME_LIST) do
+            if g.id == "universal" then matched, how = g, "fallback" break end
+        end
+    end
+    if not matched then
+        setStatus("매핑된 스크립트 없음", CFG.Risk)
+        return
+    end
+    setStatus("감지됨 · " .. matched.name .. " (" .. tostring(how) .. ")", CFG.Ok)
+    print("[egen hub] auto load", matched.id, matched.path, how)
+    task.wait(0.45)
+    local ok = loadPath(matched.path)
+    if not ok then
+        setStatus("로드 실패 · " .. tostring(matched.path), CFG.Risk)
+        warn("[egen hub] loadPath failed", matched.path)
+        -- last resort: try universal once
+        if matched.id ~= "universal" then
+            for _, g in ipairs(GAME_LIST) do
+                if g.id == "universal" then
+                    setStatus("유니버셜로 대체", CFG.Accent2)
+                    task.wait(0.3)
+                    loadPath(g.path)
+                    break
+                end
+            end
         end
     else
-        setStatus("unknown game · select or universal", CFG.Accent2)
-        task.wait(0.4)
-        local okS, errS = pcall(showGameSelect)
-        if not okS then
-            warn("[egen hub] showGameSelect fail:", errS)
-            setStatus("select UI error · check console", CFG.Risk)
-        end
+        setStatus("로드 완료 · " .. matched.name, CFG.Ok)
     end
 end
 
